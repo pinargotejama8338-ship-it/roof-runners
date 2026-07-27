@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Roof Runners - Parkour Neon Runner</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b091a;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+    }
+    #game-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #0b091a;
+    }
+    /* HUD & UI Overlays */
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: rgba(11, 9, 26, 0.85);
+      backdrop-filter: blur(8px);
+      z-index: 10;
+      transition: opacity 0.3s ease;
+    }
+    .hidden {
+      display: none !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+    h1 {
+      font-size: 3rem;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      color: #00f0ff;
+      text-shadow: 0 0 15px #00f0ff, 0 0 30px #ff0077;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    p {
+      font-size: 1.1rem;
+      color: #d0cdeb;
+      margin-bottom: 25px;
+      text-align: center;
+      max-width: 500px;
+      line-height: 1.5;
+    }
+    .btn {
+      background: linear-gradient(135deg, #ff0077, #ff5e00);
+      color: white;
+      border: none;
+      padding: 14px 36px;
+      font-size: 1.2rem;
+      font-weight: bold;
+      border-radius: 30px;
+      cursor: pointer;
+      box-shadow: 0 0 15px rgba(255, 0, 119, 0.6);
+      transition: all 0.2s ease;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+    .btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 25px rgba(255, 0, 119, 0.9);
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+    #hud {
+      position: absolute;
+      top: 15px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .hud-card {
+      background: rgba(20, 16, 45, 0.65);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      padding: 10px 18px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    .hud-title {
+      font-size: 0.75rem;
+      color: #8a85b5;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .hud-value {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #00f0ff;
+      text-shadow: 0 0 8px rgba(0,240,255,0.5);
+    }
+    #trick-popups {
+      position: absolute;
+      top: 25%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 6;
+    }
+    .trick-msg {
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: #ffe600;
+      text-shadow: 0 0 10px #ffe600, 0 0 20px #ff0077;
+      animation: floatUp 0.8s ease-out forwards;
+      margin-bottom: 5px;
+    }
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(20px) scale(0.8); }
+      20% { opacity: 1; transform: translateY(0) scale(1.2); }
+      100% { opacity: 0; transform: translateY(-30px) scale(1); }
+    }
+    /* Controls for Touch devices */
+    #touch-controls {
+      position: absolute;
+      bottom: 20px;
+      left: 0;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 25px;
+      pointer-events: none;
+      z-index: 8;
+    }
+    .touch-btn {
+      pointer-events: auto;
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.15);
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 1.5rem;
+      color: white;
+      backdrop-filter: blur(4px);
+      touch-action: manipulation;
+    }
+    .touch-btn:active {
+      background: rgba(0, 240, 255, 0.4);
+      border-color: #00f0ff;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="game-container">
+    <canvas id="canvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div class="hud-card">
+        <div class="hud-title">Puntaje</div>
+        <div class="hud-value" id="score-val">0</div>
+      </div>
+      <div class="hud-card" style="text-align: center;">
+        <div class="hud-title">Flow / Multiplicador</div>
+        <div class="hud-value" id="flow-val" style="color: #ff0077;">x1.0</div>
+      </div>
+      <div class="hud-card" style="text-align: right;">
+        <div class="hud-title">Distancia</div>
+        <div class="hud-value" id="dist-val">0m</div>
+      </div>
+    </div>
+
+    <div id="trick-popups"></div>
+
+    <!-- Menú Principal -->
+    <div id="start-screen" class="overlay">
+      <h1>Roof Runners</h1>
+      <p>Salta, deslízate y escala por las azoteas de la metrópolis. ¡Mantén el Flow y evita caer al vacío!</p>
+      <p style="font-size: 0.9rem; color: #a099d0;">
+        <b>Controles:</b><br>
+        [🠩 / W / Espacio] : Saltar / Doble Salto / Trepar<br>
+        [🠫 / S] : Deslizarse / Rodada al aterrizar<br>
+        [🠪 / D] : Impulso / Dash
+      </p>
+      <button class="btn" id="start-btn">¡Empezar Carrera!</button>
+    </div>
+
+    <!-- Pantalla de Game Over -->
+    <div id="gameover-screen" class="overlay hidden">
+      <h1 style="color: #ff0077; text-shadow: 0 0 15px #ff0077;">¡Caída!</h1>
+      <p id="final-stats">Has recorrido 0 metros y obtenido 0 puntos.</p>
+      <button class="btn" id="restart-btn">Reintentar</button>
+    </div>
+
+    <!-- Controles Táctiles (móvil) -->
+    <div id="touch-controls">
+      <div style="display: flex; gap: 15px;">
+        <div class="touch-btn" id="t-slide">🠫</div>
+      </div>
+      <div style="display: flex; gap: 15px;">
+        <div class="touch-btn" id="t-dash">🠪</div>
+        <div class="touch-btn" id="t-jump" style="background: rgba(0, 240, 255, 0.25);">🠩</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- AUDIO SINTETIZADO (Web Audio API) ---
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+      }
+      init() {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+      }
+      playJump() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(450, this.ctx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.15);
+      }
+      playLand() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(100, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(30, this.ctx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.1);
+      }
+      playTrick() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, this.ctx.currentTime); // C5
+        osc.frequency.setValueAtTime(659.25, this.ctx.currentTime + 0.08); // E5
+        osc.frequency.setValueAtTime(783.99, this.ctx.currentTime + 0.16); // G5
+        gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.3);
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    // --- CONFIGURACIÓN DEL CANVAS ---
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // --- ESTADO DEL JUEGO ---
+    let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
+    let score = 0;
+    let distance = 0;
+    let flowMultiplier = 1.0;
+    let gameSpeed = 7;
+    const baseSpeed = 7;
+    const maxSpeed = 16;
+    let gravity = 0.65;
+
+    // --- ENTRADA DE TECLADO ---
+    const keys = { up: false, down: false, right: false };
+    const keyState = {};
+
+    function handleKeyDown(e) {
+      sfx.init();
+      if (['ArrowUp', 'KeyW', 'Space'].includes(e.code)) {
+        if (!keyState['up']) {
+          keys.up = true;
+          keyState['up'] = true;
+        }
+      }
+      if (['ArrowDown', 'KeyS'].includes(e.code)) {
+        keys.down = true;
+      }
+      if (['ArrowRight', 'KeyD'].includes(e.code)) {
+        keys.right = true;
+      }
+    }
+
+    function handleKeyUp(e) {
+      if (['ArrowUp', 'KeyW', 'Space'].includes(e.code)) {
+        keys.up = false;
+        keyState['up'] = false;
+      }
+      if (['ArrowDown', 'KeyS'].includes(e.code)) {
+        keys.down = false;
+      }
+      if (['ArrowRight', 'KeyD'].includes(e.code)) {
+        keys.right = false;
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+
+    // Controles táctiles
+    function setupTouchEvents(elementId, keyName) {
+      const el = document.getElementById(elementId);
+      el.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        sfx.init();
+        keys[keyName] = true;
+      });
+      el.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        keys[keyName] = false;
+      });
+    }
+    setupTouchEvents('t-jump', 'up');
+    setupTouchEvents('t-slide', 'down');
+    setupTouchEvents('t-dash', 'right');
+
+    // --- CORREDOR / JUGADOR ---
+    const player = {
+      x: 150,
+      y: 0,
+      width: 28,
+      height: 52,
+      normalHeight: 52,
+      slideHeight: 26,
+      vx: 0,
+      vy: 0,
+      isGrounded: false,
+      jumpsLeft: 2,
+      isSliding: false,
+      isRolling: false,
+      isWallRunning: false,
+      rollTimer: 0,
+      slideTimer: 0,
+      trail: [],
+
+      reset() {
+        this.x = 150;
+        this.y = canvas.height / 2;
+        this.vx = 0;
+        this.vy = 0;
+        this.height = this.normalHeight;
+        this.isGrounded = false;
+        this.jumpsLeft = 2;
+        this.isSliding = false;
+        this.isRolling = false;
+        this.isWallRunning = false;
+        this.trail = [];
+      },
+
+      update() {
+        // Estela gráfica del jugador
+        if (gameState === 'PLAYING') {
+          this.trail.push({ x: this.x, y: this.y, h: this.height, alpha: 0.5 });
+          if (this.trail.length > 8) this.trail.shift();
+        }
+
+        // Impulso temporal
+        if (keys.right && this.isGrounded) {
+          gameSpeed = Math.min(gameSpeed + 0.05, maxSpeed);
+        } else {
+          gameSpeed = Math.max(gameSpeed - 0.02, baseSpeed + (flowMultiplier * 0.5));
+        }
+
+        // Aplicar gravedad
+        this.vy += gravity;
+        this.y += this.vy;
+
+        // Gestión del Salto
+        if (keys.up) {
+          keys.up = false; // Consumir evento pulsación única
+          if (this.jumpsLeft > 0) {
+            this.vy = -12.5;
+            this.isGrounded = false;
+            this.jumpsLeft--;
+            this.isSliding = false;
+            this.height = this.normalHeight;
+            sfx.playJump();
+
+            if (this.jumpsLeft === 0) {
+              triggerTrick("¡Doble Salto!");
+            }
+          } else if (this.isWallRunning) {
+            // Salto desde pared
+            this.vy = -13;
+            this.isWallRunning = false;
+            this.jumpsLeft = 1;
+            sfx.playJump();
+            triggerTrick("¡Wall Jump!");
+          }
+        }
+
+        // Gestión de Deslizamiento (Slide / Roll)
+        if (keys.down) {
+          if (!this.isGrounded && this.vy > 3) {
+            // Intentar rodada al tocar suelo
+            this.isRolling = true;
+          } else if (this.isGrounded && !this.isSliding) {
+            this.isSliding = true;
+            this.height = this.slideHeight;
+            this.y += (this.normalHeight - this.slideHeight);
+            sfx.playLand();
+          }
+        } else {
+          if (this.isSliding) {
+            this.isSliding = false;
+            this.y -= (this.normalHeight - this.slideHeight);
+            this.height = this.normalHeight;
+          }
+        }
+      },
+
+      draw() {
+        // Dibujar Estela
+        this.trail.forEach((t, index) => {
+          ctx.fillStyle = `rgba(0, 240, 255, ${t.alpha * (index / this.trail.length)})`;
+          ctx.fillRect(t.x - (this.trail.length - index) * 2, t.y, this.width, t.h);
+        });
+
+        // Color según estado
+        ctx.save();
+        if (this.isRolling) {
+          ctx.fillStyle = '#ffe600';
+          ctx.shadowColor = '#ffe600';
+        } else if (this.isWallRunning) {
+          ctx.fillStyle = '#ff0077';
+          ctx.shadowColor = '#ff0077';
+        } else {
+          ctx.fillStyle = '#00f0ff';
+          ctx.shadowColor = '#00f0ff';
+        }
+        ctx.shadowBlur = 12;
+
+        // Renderizado del personaje (silueta stilizada de parkour)
+        if (this.isSliding || this.isRolling) {
+          // Forma baja e inclinada
+          ctx.beginPath();
+          ctx.roundRect(this.x, this.y, this.width + 10, this.height, 8);
+          ctx.fill();
+        } else {
+          // Runner en posición normal
+          ctx.beginPath();
+          ctx.roundRect(this.x, this.y, this.width, this.height, 6);
+          ctx.fill();
+
+          // Visor neón
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(this.x + 16, this.y + 8, 8, 5);
+        }
+        ctx.restore();
+      }
+    };
+
+    // --- GENERACIÓN DE PLATAFORMAS Y OBSTÁCULOS ---
+    let platforms = [];
+    let obstacles = [];
+    let particles = [];
+
+    class Platform {
+      constructor(x, y, width, height, hasWall = false) {
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = height;
+        this.hasWall = hasWall; // Pared alta para wallrunning
+      }
+
+      update() {
+        this.x -= gameSpeed;
+      }
+
+      draw() {
+        // Renderizado de techo / azotea con borde neón
+        ctx.fillStyle = '#161233';
+        ctx.fillRect(this.x, this.y, this.width, this.height);
+
+        // Borde superior
+        ctx.fillStyle = '#00f0ff';
+        ctx.fillRect(this.x, this.y, this.width, 4);
+
+        // Ventanas decorativas en los edificios
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+        for (let wx = this.x + 15; wx < this.x + this.width - 20; wx += 35) {
+          for (let wy = this.y + 20; wy < this.y + this.height - 20; wy += 40) {
+            ctx.fillRect(wx, wy, 20, 25);
+          }
+        }
+
+        // Pared para Wallrun si la tiene
+        if (this.hasWall) {
+          ctx.fillStyle = 'rgba(255, 0, 119, 0.3)';
+          ctx.fillRect(this.x + this.width - 20, this.y - 120, 20, 120);
+          ctx.fillStyle = '#ff0077';
+          ctx.fillRect(this.x + this.width - 20, this.y - 120, 3, 120);
+        }
+      }
+    }
+
+    class Obstacle {
+      constructor(x, y, width, height, type) {
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = height;
+        this.type = type; // 'LOW' (pasar agachado), 'HIGH' (saltar), 'ORB' (bono)
+        this.collected = false;
+      }
+
+      update() {
+        this.x -= gameSpeed;
+      }
+
+      draw() {
+        ctx.save();
+        if (this.type === 'LOW') {
+          // Tubería o letrero alto para deslizarse por debajo
+          ctx.fillStyle = '#ff0077';
+          ctx.shadowColor = '#ff0077';
+          ctx.shadowBlur = 10;
+          ctx.fillRect(this.x, this.y, this.width, this.height);
+          // Cables
+          ctx.fillStyle = '#8a85b5';
+          ctx.fillRect(this.x + this.width / 2 - 2, 0, 4, this.y);
+        } else if (this.type === 'HIGH') {
+          // Aire acondicionado o caja de ventilación
+          ctx.fillStyle = '#ff5e00';
+          ctx.shadowColor = '#ff5e00';
+          ctx.shadowBlur = 8;
+          ctx.fillRect(this.x, this.y, this.width, this.height);
+        } else if (this.type === 'ORB' && !this.collected) {
+          // Orbe de energía / flow
+          ctx.fillStyle = '#ffe600';
+          ctx.shadowColor = '#ffe600';
+          ctx.shadowBlur = 15;
+          ctx.beginPath();
+          ctx.arc(this.x + 12, this.y + 12, 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // --- FONDO PARALLAX ---
+    function drawBackground() {
+      // Cielo nocturno
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, '#070512');
+      grad.addColorStop(1, '#1a0e36');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Luna de neón
+      ctx.save();
+      ctx.fillStyle = '#ff0077';
+      ctx.shadowColor = '#ff0077';
+      ctx.shadowBlur = 30;
+      ctx.beginPath();
+      ctx.arc(canvas.width - 150, 120, 50, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Edificios lejanos (Siluetas en capa posterior)
+      ctx.fillStyle = '#0f0a21';
+      const offset = (distance * 0.2) % 300;
+      for (let i = -1; i < canvas.width / 80 + 2; i++) {
+        const h = 180 + Math.sin(i * 1.5) * 80;
+        ctx.fillRect(i * 90 - offset, canvas.height - h, 75, h);
+      }
+    }
+
+    // --- POPUPS DE TRUCOS ---
+    function triggerTrick(name) {
+      flowMultiplier = Math.min(flowMultiplier + 0.2, 4.0);
+      score += Math.round(100 * flowMultiplier);
+      sfx.playTrick();
+
+      const container = document.getElementById('trick-popups');
+      const el = document.createElement('div');
+      el.className = 'trick-msg';
+      el.innerText = `${name} +${Math.round(100 * flowMultiplier)}`;
+      container.appendChild(el);
+
+      setTimeout(() => el.remove(), 800);
+    }
+
+    // --- LÓGICA DE GENERACIÓN ---
+    function generateWorld() {
+      const lastPlatform = platforms[platforms.length - 1];
+
+      if (!lastPlatform || lastPlatform.x + lastPlatform.width < canvas.width + 200) {
+        let startX = lastPlatform ? lastPlatform.x + lastPlatform.width : 50;
+        
+        // Hueco variable entre azoteas
+        const gap = Math.random() * (120 + gameSpeed * 5) + 80;
+        startX += gap;
+
+        const platWidth = Math.random() * 400 + 350;
+        // Variación de altura
+        const lastY = lastPlatform ? lastPlatform.y : canvas.height - 200;
+        let platY = lastY + (Math.random() * 120 - 60);
+        
+        // Limitar dentro de pantalla
+        platY = Math.max(canvas.height - 380, Math.min(canvas.height - 140, platY));
+
+        const hasWall = Math.random() < 0.3;
+        const newPlat = new Platform(startX, platY, platWidth, canvas.height - platY, hasWall);
+        platforms.push(newPlat);
+
+        // Añadir obstáculos dentro de la nueva plataforma
+        if (platWidth > 400 && Math.random() < 0.7) {
+          const obsX = startX + 180 + Math.random() * (platWidth - 280);
+          const type = Math.random() < 0.5 ? 'LOW' : 'HIGH';
+
+          if (type === 'LOW') {
+            // Tubería colgante (requiere slide)
+            obstacles.push(new Obstacle(obsX, platY - 70, 30, 45, 'LOW'));
+          } else {
+            // Caja / Ventilación (requiere salto)
+            obstacles.push(new Obstacle(obsX, platY - 35, 35, 35, 'HIGH'));
+          }
+        }
+
+        // Añadir Orbe de energía
+        if (Math.random() < 0.4) {
+          obstacles.push(new Obstacle(startX + gap / 2, platY - 80, 24, 24, 'ORB'));
+        }
+      }
+    }
+
+    // --- BUCLE PRINCIPAL DE JUEGO ---
+    function gameLoop() {
+      if (gameState !== 'PLAYING') return;
+
+      // Limpiar y dibujar fondo
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBackground();
+
+      // Distancia y Puntuación pasiva
+      distance += Math.round(gameSpeed * 0.1);
+      score += Math.round(flowMultiplier);
+
+      // Actualizar jugador
+      player.update();
+
+      // Generar elementos
+      generateWorld();
+
+      // Actualizar y Renderizar Plataformas
+      let onAnyPlatform = false;
+
+      platforms.forEach((plat, index) => {
+        plat.update();
+        plat.draw();
+
+        // Detección de colisión superior (Aterrizaje)
+        if (
+          player.x + player.width > plat.x &&
+          player.x < plat.x + plat.width &&
+          player.y + player.height >= plat.y &&
+          player.y + player.height <= plat.y + 18 &&
+          player.vy >= 0
+        ) {
+          // Aterrizaje correcto
+          if (!player.isGrounded) {
+            if (player.isRolling) {
+              triggerTrick("¡Rodada Perfecta!");
+              player.isRolling = false;
+            } else if (player.vy > 14) {
+              // Caída muy alta sin rodar reduce flow
+              flowMultiplier = 1.0;
+            }
+            sfx.playLand();
+          }
+
+          player.y = plat.y - player.height;
+          player.vy = 0;
+          player.isGrounded = true;
+          player.jumpsLeft = 2;
+          onAnyPlatform = true;
+        }
+
+        // Wallrun en paredes especiales
+        if (
+          plat.hasWall &&
+          player.x + player.width >= plat.x + plat.width - 20 &&
+          player.x <= plat.x + plat.width &&
+          player.y < plat.y &&
+          player.y > plat.y - 120
+        ) {
+          player.vy = 0.5; // Deslizamiento lento en pared
+          player.isWallRunning = true;
+          player.jumpsLeft = 1;
+        } else if (index === platforms.length - 1 && !onAnyPlatform) {
+          player.isWallRunning = false;
+        }
+
+        // Limpieza de plataformas fuera de pantalla
+        if (plat.x + plat.width < -100) {
+          platforms.splice(index, 1);
+        }
+      });
+
+      if (!onAnyPlatform && player.isGrounded) {
+        player.isGrounded = false;
+      }
+
+      // Actualizar y Renderizar Obstáculos
+      obstacles.forEach((obs, index) => {
+        obs.update();
+        obs.draw();
+
+        // Colisiones con Obstáculos
+        if (
+          player.x + player.width > obs.x &&
+          player.x < obs.x + obs.width &&
+          player.y + player.height > obs.y &&
+          player.y < obs.y + obs.height
+        ) {
+          if (obs.type === 'ORB' && !obs.collected) {
+            obs.collected = true;
+            triggerTrick("¡Flow Orb!");
+          } else if (obs.type !== 'ORB') {
+            // Tropezón con obstáculo
+            gameSpeed = baseSpeed;
+            flowMultiplier = 1.0;
+            player.x -= 15; // Empujón hacia atrás
+          }
+        }
+
+        if (obs.x + obs.width < -50) {
+          obstacles.splice(index, 1);
+        }
+      });
+
+      // Dibujar personaje
+      player.draw();
+
+      // Caída al vacío (Game Over)
+      if (player.y > canvas.height + 100) {
+        gameOver();
+      }
+
+      // Actualizar interfaz HUD
+      document.getElementById('score-val').innerText = score;
+      document.getElementById('flow-val').innerText = `x${flowMultiplier.toFixed(1)}`;
+      document.getElementById('dist-val').innerText = `${distance}m`;
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // --- CONTROL DE PANTALLAS ---
+    function startGame() {
+      sfx.init();
+      gameState = 'PLAYING';
+      score = 0;
+      distance = 0;
+      flowMultiplier = 1.0;
+      gameSpeed = baseSpeed;
+      platforms = [];
+      obstacles = [];
+
+      // Plataforma inicial segura
+      platforms.push(new Platform(50, canvas.height - 180, 700, 180));
+      player.reset();
+
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('gameover-screen').classList.add('hidden');
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    function gameOver() {
+      gameState = 'GAMEOVER';
+      document.getElementById('final-stats').innerHTML = 
+        `Has recorrido <b>${distance} metros</b> y acumulado <b>${score} puntos</b>.`;
+      document.getElementById('gameover-screen').classList.remove('hidden');
+    }
+
+    // Eventos de botones
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+  </script>
+</body>
+</html>
